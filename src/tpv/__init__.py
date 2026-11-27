@@ -1,6 +1,6 @@
 from .visualize import Visualize
-from .filter import Filter
+from .extract import Extract
 from .diagonalize import Diagonalize
 from .csp import CSP
 
-__all__ = ["Visualize", "Filter", "Diagonalize", "CSP"]
+__all__ = ["Visualize", "Extract", "Diagonalize", "CSP"]

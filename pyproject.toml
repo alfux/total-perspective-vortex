@@ -11,8 +11,12 @@ license = {text = "MIT"}
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "alfux-mlp",
     "mne>=1.12.1",
     "pyqt6>=6.11.0",
 ]
 
 [project.scripts]
+
+[tool.uv.sources]
+alfux-mlp = { git = "ssh://git@github.com/alfux/multilayer-perceptron.git" }

@@ -55,13 +55,27 @@ class CSP:
         else:
             self._filtered_projection = self._projection
 
-    def filter(self: Self, signal: ndarray):
+    def filter(self: Self, signal: ndarray) -> ndarray:
         """Filter signals with the projection matrix and the selection range.
 
         Args:
             signal (ndarra): signal or array of signals.
+        Returns:
+            ndarray: filtered signal.
         """
         return self._filtered_projection @ signal
+
+    def feature(self: Self, signal: ndarray):
+        """Transform signals into features.
+
+        Args:
+            signal (ndarray): signal or array of signales.
+        Returns:
+            ndarry: extracted features.
+        """
+        filtered = self.filter(signal)
+        features = np.var(filtered, axis=-1, ddof=1)
+        return np.log(features / features.sum())
 
     def assert_csp(self: Self) -> bool:
         """Test validity of the CSP algorithm with given data.

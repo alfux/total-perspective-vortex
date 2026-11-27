@@ -3,11 +3,8 @@ import logging
 import sys
 from argparse import Namespace
 
-import numpy as np
-
-from tpv.csp import CSP
-from tpv.diagonalize import Diagonalize
-from tpv.filter import Filter
+from tpv.load import Load
+from tpv.extract import Extract
 
 
 def get_args(description: str = '') -> Namespace:
@@ -19,7 +16,6 @@ def get_args(description: str = '') -> Namespace:
         Namespace: The arguments.
     """
     av = arg.ArgumentParser(description=description)
-    av.add_argument("file", type=str, help="eeg file")
     av.add_argument("--debug", action="store_true", help="Traceback mode.")
     return av.parse_args()
 
@@ -37,7 +33,10 @@ def main() -> int:
             logging.basicConfig(level=logging.DEBUG, format=fmt)
         else:
             logging.basicConfig(level=logging.INFO, format=fmt)
-        data_filter = Filter(av.file)
+        data = Load(1)
+        extractor = Extract(data["LEFT_RIGHT_OPENED"])
+        features = extractor.training_features(1, 2)
+        print(features[0][1].shape)
         return 0
     except Exception as err:
         debug = "av" in locals() and hasattr(av, "debug") and av.debug

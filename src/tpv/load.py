@@ -1,4 +1,4 @@
-"""Loader class is used to load an EEG profile from a subject and a task."""
+"""Load class is used to load an EEG profile from a subject and a task."""
 
 from pathlib import Path
 from typing import Self, Generator
@@ -8,20 +8,25 @@ from mne.datasets import eegbci
 from mne.io.edf.edf import RawEDF
 
 
-class Loader:
-    """Loader class's instances hold a subject experiments."""
+class Load:
+    """Load class's instances hold a subject experiments."""
 
-    def __init__(self: Self, subject_id: int, root: Path = "./data") -> None:
-        """"""
+    def __init__(self: Self, subject_id: int, root: str = "./data") -> None:
+        """Load a subject's datas
+
+        Args:
+            subject_id (int): id of the subject.
+            root (str): data directory (default: ./data)
+        """
         self._subject = "S" + str(subject_id).zfill(3)
         self._directory = Path(root + "/" + self._subject)
         self._raw = {
             "IDLE_OPENED": list(self._load("R01")),
             "IDLE_CLOSED": list(self._load("R02")),
-            "LEFT_RIGHT_OPENED": list(self._load("R03", "R07", "R011")),
-            "LEFT_RIGHT_CLOSED": list(self._load("R04", "R08", "R012")),
-            "UP_DOWN_OPENED": list(self._load("R05", "R09", "R013")),
-            "UP_DOWN_CLOSED": list(self._load("R06", "R10", "R014")),
+            "LEFT_RIGHT_OPENED": list(self._load("R03", "R07", "R11")),
+            "LEFT_RIGHT_CLOSED": list(self._load("R04", "R08", "R12")),
+            "UP_DOWN_OPENED": list(self._load("R05", "R09", "R13")),
+            "UP_DOWN_CLOSED": list(self._load("R06", "R10", "R14")),
         }
 
     def __getitem__(self: Self, key: str) -> list[RawEDF]:
@@ -49,8 +54,10 @@ class Loader:
             BaseRaw: raw edf object.
         """
         for exp in experiments:
-            raw = mne.io.read_raw_edf(self._directory / exp + ".edf")
+            filename = self._subject + exp + ".edf"
+            raw = mne.io.read_raw_edf(self._directory / filename)
             eegbci.standardize(raw)
             raw.set_montage("standard_1005")
             raw.pick("eeg")
+            raw.load_data()
             yield raw
