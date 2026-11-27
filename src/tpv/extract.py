@@ -13,11 +13,12 @@ from tpv.csp import CSP
 class Extract:
     """Filtering class used to process eeg signals in the pipeline."""
 
-    def __init__(self: Self, data: list[RawEDF]) -> None:
+    def __init__(self: Self, data: list[RawEDF], ratio: float = 0.8) -> None:
         """Extract class for EEG signals.
 
         Args:
-            data (list[RawEDF]): list of an experiment's RawEDF signals
+            data (list[RawEDF]): list of an experiment's RawEDF signals.
+            ratio (float): Proportion of the training data (default 0.8).
         """
         filtered = [d.filter(8, 30) for d in data]
         events = [mne.events_from_annotations(f) for f in filtered]
@@ -26,32 +27,32 @@ class Extract:
             mne.Epochs(raw, events[0], events[1], 0, frame, baseline=None)
             for raw, events in zip(filtered, events)
         ]
-        self._t = [
-            np.array([e for eps in epoch_sets for e in eps["T0"].get_data()]),
-            np.array([e for eps in epoch_sets for e in eps["T1"].get_data()]),
-            np.array([e for eps in epoch_sets for e in eps["T2"].get_data()])
-        ]
+        t0 = [e for eps in epoch_sets for e in eps["T0"].get_data()]
+        t1 = [e for eps in epoch_sets for e in eps["T1"].get_data()]
+        t2 = [e for eps in epoch_sets for e in eps["T2"].get_data()]
+        t0_size = int(ratio * len(t0))
+        t1_size = int(ratio * len(t1))
+        t2_size = int(ratio * len(t2))
+        self._t = [t0[:t0_size], t1[:t1_size], t2[:t2_size]]
+        self._v = [t0[t0_size:], t1[t1_size:], t2[t2_size:]]
 
-    def training_features(
-        self: Self, i: int, j: int, n: int = 2, ratio: float = 1
-    ) -> tuple:
-        """Extract features to generate a training set and a CSP object.
+    def training_features(self: Self, i: int, j: int, n: int = 2) -> tuple:
+        """Extract features to generate, training, test and a CSP object.
 
         Args:
             i (int): First class set.
             j (int): Second class set.
             n (int): Number of features.
-            ratio (float): Proportion of the training data (default 1).
         Returns:
-            tuple: ((truth, training), (truth, validation), CSP object)
+            tuple: ((truth, training), (truth, test), CSP object)
         """
         csp = CSP(self._t[i], self._t[j], n)
         training_a = csp.feature(self._t[i])
         training_b = csp.feature(self._t[j])
         training = self._onehot_and_shuffle(training_a, training_b)
-        training_size = int(len(training[1]) * np.clip(ratio, 0, 1))
-        training = (training[0][:training_size], training[1][:training_size])
-        validation = (training[0][training_size:], training[1][training_size:])
+        validation_a = csp.feature(self._v[i])
+        validation_b = csp.feature(self._v[j])
+        validation = self._onehot_and_shuffle(validation_a, validation_b)
         return (training, validation, csp)
 
     def cross_validation_iterator(
@@ -63,7 +64,7 @@ class Extract:
             i (int): First class set.
             j (int): Second class set.
             n (int): Number of features.
-            ratio (foat): Proportion of the training data (default 0.8).
+            ratio (foat): Proportion of fold's training part (default: 0.8).
         Yields:
             tuple: ((truth, training), (truth, validation))
         """
