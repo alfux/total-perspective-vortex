@@ -3,8 +3,7 @@ import logging
 import sys
 from argparse import Namespace
 
-from tpv.load import Load
-from tpv.extract import Extract
+from tpv.pipeline import Pipeline
 
 
 def get_args(description: str = '') -> Namespace:
@@ -33,7 +32,8 @@ def main() -> int:
             logging.basicConfig(level=logging.DEBUG, format=fmt)
         else:
             logging.basicConfig(level=logging.INFO, format=fmt)
-        print(__file__)
+        pipeline = Pipeline(1)
+        pipeline.cross_validation("LEFT_RIGHT_OPENED")
         return 0
     except Exception as err:
         debug = "av" in locals() and hasattr(av, "debug") and av.debug

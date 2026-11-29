@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Self
 
 import numpy as np
-from alfux.mlp import MLP
+from alfux.mlp import MLP, Processor
 from numpy import ndarray
 from tpv.load import Load
 from tpv.extract import Extract
@@ -59,11 +59,12 @@ class Pipeline:
             epochs (int): number of training passes per fold (default: 5).
         """
         extractor = Extract(self._data[experiment_type])
-        score = [
+        scores = [
             self._rating(self._training(train, epochs), valid)
             for train, valid in extractor.cross_validation_iterator(1, 2, n)
         ]
-        for
+        for i, score in enumerate(scores):
+            print(f"SCORE FOLD {i}: {score}")
 
     def _training(self: Self, training: tuple, epochs: int) -> MLP:
         """Produce a trained mlp.
@@ -79,6 +80,7 @@ class Pipeline:
             print("EPOCH", i)
             for j, _ in enumerate(mlp.update(training[0], training[1])):
                 print("\r\titeration", j, end="")
+        mlp.postprocess = ?
         return mlp
 
     def _rating(self: Self, mlp: MLP, test: tuple) -> float:

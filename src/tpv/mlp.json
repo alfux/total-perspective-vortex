@@ -4,17 +4,13 @@
   "learning_rate": 1e-3,
   "preprocess": [
     {
-      "activation": "normalize",
-      "parameters": [0, 0, [0, 1]]
-    },
-    {
       "activation": "add_bias",
       "parameters": []
     }
   ],
   "layers": [
     {
-      "dimension": [24, 31],
+      "dimension": [24, 5],
       "mono": false,
       "matrix": null,
       "activation": "sigmoid"
@@ -44,10 +40,5 @@
       "activation": "softmax"
     }
   ],
-  "postprocess": [
-    {
-      "parameters": [[]],
-      "activation": "revonehot"
-    }
-  ]
+  "postprocess": []
 }
