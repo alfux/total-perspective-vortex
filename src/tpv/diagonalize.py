@@ -113,7 +113,8 @@ class Diagonalize:
             q_final = q_final @ q
             for i in range(a.shape[0] - 1):
                 scale = np.abs(a[i, i]) + np.abs(a[i + 1, i + 1])
-                if np.abs(a[i + 1, i]) <= self._EPSILON * scale:
+                atol = np.linalg.norm(a, ord=np.inf)
+                if np.abs(a[i + 1, i]) <= self._EPSILON * (scale + atol):
                     b, c = a[0: i + 1, 0: i + 1], a[i + 1:, i + 1:]
                     q, r = np.zeros_like(q_final), np.zeros_like(q_final)
                     qb, rb = self._qr_algorithm(b)

@@ -59,10 +59,10 @@ class Pipeline:
             epochs (int): number of training passes per fold (default: 5).
         """
         extractor = Extract(self._data[experiment_type])
-        scores = [
-            self._rating(self._training(train, epochs), valid)
-            for train, valid in extractor.cross_validation_iterator(1, 2, n)
-        ]
+        scores = []
+        for train, valid in extractor.cross_validation_iterator(1, 2, n):
+            print(f"FOLD {len(scores)}")
+            scores.append(self._rating(self._training(train, epochs), valid))
         for i, score in enumerate(scores):
             print(f"SCORE FOLD {i}: {score}")
 
@@ -76,11 +76,13 @@ class Pipeline:
             MLP: trained mlp model.
         """
         mlp = MLP.loadf(self._mlp_settings)
+        shape = (training[1].shape[0], 1)
+        data = np.concat([training[1], np.ones(shape)], axis=1)
         for i in range(epochs):
-            print("EPOCH", i)
-            for j, _ in enumerate(mlp.update(training[0], training[1])):
-                print("\r\titeration", j, end="")
-        mlp.postprocess = ?
+            for j, _ in enumerate(mlp.update(training[0], data)):
+                print(f"\r\tEPOCH {i} iteration {j}", end=" ")
+            print()
+        mlp.postprocess = [(Processor.revonehot, ([[1, 0], [0, 1]],))]
         return mlp
 
     def _rating(self: Self, mlp: MLP, test: tuple) -> float:
