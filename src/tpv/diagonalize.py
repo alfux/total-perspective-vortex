@@ -96,8 +96,8 @@ class Diagonalize:
         )
         return True
 
-    def _qr_algorithm(self: Self, a: ndarray) -> tuple[ndarray, ndarray]:
-        """QR algorithm for matrix diagonalization.
+    def _sqr_algorithm(self: Self, a: ndarray) -> tuple[ndarray, ndarray]:
+        """Shifted QR algorithm for matrix diagonalization.
 
         Args:
             a (ndarray): a matrix.
@@ -106,26 +106,42 @@ class Diagonalize:
         """
         if a.shape[0] == 1:
             return np.identity(1), a
-        q_final = np.eye(a.shape[0])
+        eye = np.eye(a.shape[0])
+        q_final = eye
         for _ in range(self._MAX_ITERATIONS):
-            q, r = self._qr_householder(a)
-            a = r @ q
-            q_final = q_final @ q
             for i in range(a.shape[0] - 1):
                 scale = np.abs(a[i, i]) + np.abs(a[i + 1, i + 1])
-                atol = np.linalg.norm(a, ord=np.inf)
-                if np.abs(a[i + 1, i]) <= self._EPSILON * (scale + atol):
+                side_diag = np.max((np.abs(a[i + 1, i]), np.abs(a[i, i + 1])))
+                if side_diag <= self._EPSILON * scale:
                     b, c = a[0: i + 1, 0: i + 1], a[i + 1:, i + 1:]
                     q, r = np.zeros_like(q_final), np.zeros_like(q_final)
-                    qb, rb = self._qr_algorithm(b)
-                    q[0: i + 1, 0: i + 1] = qb
-                    r[0: i + 1, 0: i + 1] = rb
-                    qc, rc = self._qr_algorithm(c)
-                    q[i + 1:, i + 1:] = qc
-                    r[i + 1:, i + 1:] = rc
+                    qb, rb = self._sqr_algorithm(b)
+                    q[:i + 1, :i + 1], r[:i + 1, :i + 1] = qb, rb
+                    qc, rc = self._sqr_algorithm(c)
+                    q[i + 1:, i + 1:], r[i + 1:, i + 1:] = qc, rc
                     return q_final @ q, r
+            mu_eye = self._compute_shift(a) * eye
+            q, r = self._qr_householder(a - mu_eye)
+            a = r @ q + mu_eye
+            q_final = q_final @ q
         print(f"Warning: {self._MAX_ITERATIONS} reached.", file=sys.stderr)
         return q_final, a
+
+    def _compute_shift(self: Self, a: ndarray) -> float:
+        """Compute the shift in shifted QR algorithm.
+
+        Args:
+            a (ndarray): current qr iteration matrix (size >= 2x2).
+        Returns:
+            float: the shift.
+        """
+        sub = a[-2:, -2:]
+        trc, det = np.trace(sub), np.linalg.det(sub)
+        delta = trc ** 2 - 4 * det
+        mu_1, mu_2 = (trc + np.sqrt(delta)) / 2, (trc - np.sqrt(delta)) / 2
+        if np.abs(mu_1 - sub[-1, -1]) < np.abs(mu_2 - sub[-1, -1]):
+            return mu_1
+        return mu_2
 
     def _diagless_norm(self: Self, a: ndarray) -> float:
         """Compute Frobenius norm of a matrix without it's diagonal.

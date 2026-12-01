@@ -13,12 +13,12 @@ from tpv.csp import CSP
 class Extract:
     """Filtering class used to process eeg signals in the pipeline."""
 
-    def __init__(self: Self, data: list[RawEDF], ratio: float = 0.8) -> None:
+    def __init__(self: Self, data: list[RawEDF], ratio: float = 0.2) -> None:
         """Extract class for EEG signals.
 
         Args:
             data (list[RawEDF]): list of an experiment's RawEDF signals.
-            ratio (float): Proportion of the training data (default 0.8).
+            ratio (float): Proportion of the test data (default 0.2).
         """
         filtered = [d.filter(8, 30) for d in data]
         events = [mne.events_from_annotations(f) for f in filtered]
@@ -27,9 +27,9 @@ class Extract:
             mne.Epochs(raw, events[0], events[1], 0, frame, baseline=None)
             for raw, events in zip(filtered, events)
         ]
-        t0 = [e for eps in epoch_sets for e in eps["T0"].get_data()]
-        t1 = [e for eps in epoch_sets for e in eps["T1"].get_data()]
-        t2 = [e for eps in epoch_sets for e in eps["T2"].get_data()]
+        t0 = np.array([e for eps in epoch_sets for e in eps["T0"].get_data()])
+        t1 = np.array([e for eps in epoch_sets for e in eps["T1"].get_data()])
+        t2 = np.array([e for eps in epoch_sets for e in eps["T2"].get_data()])
         t0_size = int(ratio * len(t0))
         t1_size = int(ratio * len(t1))
         t2_size = int(ratio * len(t2))
@@ -44,19 +44,17 @@ class Extract:
             j (int): Second class set.
             n (int): Number of features.
         Returns:
-            tuple: ((truth, training), (truth, test), CSP object)
+            tuple: ((target, training), (target, test), CSP object)
         """
         csp = CSP(self._t[i], self._t[j], n)
-        training_a = csp.feature(self._t[i])
-        training_b = csp.feature(self._t[j])
-        training = self._onehot_and_shuffle(training_a, training_b)
-        validation_a = csp.feature(self._v[i])
-        validation_b = csp.feature(self._v[j])
-        validation = self._onehot_and_shuffle(validation_a, validation_b)
-        return (training, validation, csp)
+        return (
+            self._csp_shuffled_format(self._t[i], self._t[j], csp),
+            self._csp_shuffled_format(self._v[i], self._v[j], csp),
+            csp
+        )
 
     def cross_validation_iterator(
-        self: Self, i: int, j: int, n: int = 2, ratio: float = 0.8
+        self: Self, i: int, j: int, n: int = 2, folds: int = 5
     ) -> Generator:
         """Iterator for a cross-validation training.
 
@@ -64,47 +62,61 @@ class Extract:
             i (int): First class set.
             j (int): Second class set.
             n (int): Number of features.
-            ratio (foat): Proportion of fold's training part (default: 0.8).
+            folds (int): Number of folds (default: 5).
         Yields:
-            tuple: ((truth, training), (truth, validation))
+            tuple: ((target, training), (target, validation))
         """
-        max_cuts = np.min([len(self._t[i]), len(self._t[j])])
-        cuts = np.min([int(1 / (1 - np.clip(ratio, 0, 0.99))), max_cuts])
-        a = self._split(self._t[i], cuts)
-        b = self._split(self._t[j], cuts)
-        for k in range(cuts):
-            training_a = np.concat([a[l] for l in range(cuts) if l != k])
-            training_b = np.concat([b[l] for l in range(cuts) if l != k])
-            validation_a = np.array(a[k])
-            validation_b = np.array(b[k])
-            csp = CSP(training_a, training_b, n)
-            training_a = csp.feature(training_a)
-            training_b = csp.feature(training_b)
-            training = self._onehot_and_shuffle(training_a, training_b)
-            validation_a = csp.feature(validation_a)
-            validation_b = csp.feature(validation_b)
-            validation = self._onehot_and_shuffle(validation_a, validation_b)
-            yield (training, validation)
+        class_a, class_b = self._shuffle(self._t[i]), self._shuffle(self._t[j])
+        size_a, size_b = len(class_a) // folds, len(class_b) // folds
+        for k in range(folds):
+            train_a = class_a[:k * size_a] + class_a[(k + 1) * size_a:]
+            train_b = class_b[:k * size_b] + class_b[(k + 1) * size_b:]
+            valid_a = class_a[k * size_a: (k + 1) * size_a]
+            valid_b = class_b[k * size_b: (k + 1) * size_b]
+            csp = CSP(train_a, train_b)
+            yield (
+                self._csp_shuffled_format(train_a, train_b, csp),
+                self._csp_shuffled_format(valid_a, valid_b, csp)
+            )
+
+    def assert_extract(self: Self) -> bool:
+        """Test validity of the extract csp features.
+
+        Raise an AssertionError if failed.
+        """
+        CSP(self._t[0], self._t[1]).assert_csp()
+        CSP(self._t[0], self._t[2]).assert_csp()
+        CSP(self._t[1], self._t[2]).assert_csp()
 
     @staticmethod
-    def _split(array: list, cuts: int) -> list:
-        """Cut a list in a number of sublists.
+    def _csp_shuffled_format(a: ndarray, b: ndarray, csp: CSP) -> tuple:
+        """Create shuffled target and features ndarrays from two epoch sets.
 
         Args:
-            array (list): the list to cut.
-            cuts (int): number of cuts.
+            a: class A.
+            b: class B.
+            csp (CSP): CSP object for data transformation.
         Returns:
-            list: array of sub lists.
+            ndarray: (target, features).
         """
-        size = len(array) // cuts
-        remain = len(array) % cuts
-        split = [array[i: i + size] for i in range(cuts)]
-        for i in range(remain):
-            split[i].append(array[i - remain])
-        return split
+        feat_a = np.concat((np.zeros((len(a), 1), csp.feature(a))))
+        feat_b = np.concat((np.zeros((len(b), 1), csp.feature(b))))
+        features = Extract._shuffle(np.concat((feat_a, feat_b)))
+        return (Extract._onehot(features[:, 0]), features[:, 1:])
 
     @staticmethod
-    def _onehot_and_shuffle(a: ndarray, b: ndarray) -> tuple:
+    def _shuffle(array: list) -> list:
+        """Shuffle a list
+
+        Args:
+            array (list): list to shuffle.
+        Returns:
+            list: shuffled list.
+        """
+        return np.random.default_rng().permutation(array)
+
+    @staticmethod
+    def _onehot(array: ndarray) -> ndarray:
         """Create onehot encoded list associated with a and b and shuffle.
 
         Args:
@@ -113,7 +125,5 @@ class Extract:
         Returns:
             tuple: (shuffled onehot, shuffled features)
         """
-        concat = np.concat([a, b])
-        onehot = np.array([[1, 0]] * len(a) + [[0, 1]] * len(b))
-        shuffle = np.random.default_rng().permutation(len(concat))
-        return (onehot[shuffle], concat[shuffle])
+        uniques, indices = np.unique_inverse(array)
+        return np.eye(len(uniques))[indices]

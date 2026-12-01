@@ -3,6 +3,8 @@ import logging
 import sys
 from argparse import Namespace
 
+from tpv.load import Load
+from tpv.extract import Extract
 from tpv.pipeline import Pipeline
 from tpv.visualize import Visualize
 
@@ -33,8 +35,9 @@ def main() -> int:
             logging.basicConfig(level=logging.DEBUG, format=fmt)
         else:
             logging.basicConfig(level=logging.INFO, format=fmt)
-        pipeline = Pipeline(1)
-        pipeline.cross_validation("LEFT_RIGHT_OPENED", n=32, epochs=10)
+        # pipeline = Pipeline(1)
+        # pipeline.cross_validation("LEFT_RIGHT_OPENED", n=32, epochs=10)
+        Extract(Load(1)["LEFT_RIGHT_OPENED"]).assert_extract()
         return 0
     except Exception as err:
         debug = "av" in locals() and hasattr(av, "debug") and av.debug
