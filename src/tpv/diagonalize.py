@@ -135,13 +135,14 @@ class Diagonalize:
         Returns:
             float: the shift.
         """
-        sub = a[-2:, -2:]
-        trc, det = np.trace(sub), np.linalg.det(sub)
-        delta = trc ** 2 - 4 * det
-        mu_1, mu_2 = (trc + np.sqrt(delta)) / 2, (trc - np.sqrt(delta)) / 2
-        if np.abs(mu_1 - sub[-1, -1]) < np.abs(mu_2 - sub[-1, -1]):
-            return mu_1
-        return mu_2
+        d = a[-1, -1]
+        b = (a[-2, -1] + a[-1, -2]) / 2
+        delta = (a[-2, -2] - d) / 2
+        denom = np.abs(delta) + np.hypot(delta, b)
+        if denom == 0:
+            return d
+        sign = 1 if delta >= 0 else -1
+        return d - sign * (b * (b / denom))
 
     def _diagless_norm(self: Self, a: ndarray) -> float:
         """Compute Frobenius norm of a matrix without it's diagonal.
