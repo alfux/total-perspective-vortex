@@ -119,10 +119,11 @@ class Diagonalize:
         eye = np.eye(a.shape[0])
         q_final = eye
         for _ in range(self._MAX_ITERATIONS):
+            atol = np.linalg.norm(a)
             for i in range(a.shape[0] - 1):
-                scale = np.abs(a[i, i]) + np.abs(a[i + 1, i + 1])
+                rtol = np.abs(a[i, i]) + np.abs(a[i + 1, i + 1])
                 side_diag = np.max((np.abs(a[i + 1, i]), np.abs(a[i, i + 1])))
-                if side_diag <= self._EPSILON * scale:
+                if side_diag <= self._EPSILON * (rtol + atol):
                     b, c = a[0: i + 1, 0: i + 1], a[i + 1:, i + 1:]
                     q, r = np.zeros_like(q_final), np.zeros_like(q_final)
                     qb, rb = self._sqr_algorithm(b)

@@ -20,7 +20,7 @@ class Extract:
             data (list[RawEDF]): list of an experiment's RawEDF signals.
             ratio (float): Proportion of the test data (default 0.2).
         """
-        filtered = [d.filter(8, 30) for d in data]
+        filtered = [d.filter(7, 30) for d in data]
         events = [mne.events_from_annotations(f) for f in filtered]
         frame = np.min(np.concat([r.annotations.duration for r in filtered]))
         epoch_sets = [

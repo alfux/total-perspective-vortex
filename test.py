@@ -3,10 +3,8 @@ import logging
 import sys
 from argparse import Namespace
 
-from tpv.load import Load
-from tpv.extract import Extract
+import mne
 from tpv.pipeline import Pipeline
-from tpv.visualize import Visualize
 
 
 def get_args(description: str = '') -> Namespace:
@@ -33,12 +31,15 @@ def main() -> int:
         fmt = "%(asctime)s | %(levelname)s - %(message)s"
         if av.debug:
             logging.basicConfig(level=logging.DEBUG, format=fmt)
+            mne.set_log_level("DEBUG")
         else:
             logging.basicConfig(level=logging.INFO, format=fmt)
-        pipeline = Pipeline(1)
-        pipeline.cross_validation("LEFT_RIGHT_OPENED", n=2, epochs=10)
-        # Extract(Load(1)["LEFT_RIGHT_OPENED"]).assert_extract()
-        print("TEST COMPLETE")
+            mne.set_log_level("WARNING")
+        score = 0
+        for i in range(1, 110):
+            pipe = Pipeline(i)
+            score += pipe.cross_validation("LEFT_RIGHT_OPENED", n=4, epochs=10)
+        print("TEST COMPLETE WITH MEAN SCORE", score / 109)
         return 0
     except Exception as err:
         debug = "av" in locals() and hasattr(av, "debug") and av.debug
