@@ -33,8 +33,8 @@ class Extract:
         t0_size = int(ratio * len(t0))
         t1_size = int(ratio * len(t1))
         t2_size = int(ratio * len(t2))
-        self._t = [t0[:t0_size], t1[:t1_size], t2[:t2_size]]
-        self._v = [t0[t0_size:], t1[t1_size:], t2[t2_size:]]
+        self._t = [t0[t0_size:], t1[t1_size:], t2[t2_size:]]
+        self._v = [t0[:t0_size], t1[:t1_size], t2[:t2_size]]
 
     def training_features(self: Self, i: int, j: int, n: int = 2) -> tuple:
         """Extract features to generate, training, test and a CSP object.
@@ -67,13 +67,13 @@ class Extract:
             tuple: ((target, training), (target, validation))
         """
         class_a, class_b = self._shuffle(self._t[i]), self._shuffle(self._t[j])
-        size_a, size_b = len(class_a) // folds, len(class_b) // folds
+        l_a, l_b = len(class_a) // folds, len(class_b) // folds
         for k in range(folds):
-            train_a = class_a[:k * size_a] + class_a[(k + 1) * size_a:]
-            train_b = class_b[:k * size_b] + class_b[(k + 1) * size_b:]
-            valid_a = class_a[k * size_a: (k + 1) * size_a]
-            valid_b = class_b[k * size_b: (k + 1) * size_b]
-            csp = CSP(train_a, train_b)
+            train_a = np.concat((class_a[:k * l_a], class_a[(k + 1) * l_a:]))
+            train_b = np.concat((class_b[:k * l_b], class_b[(k + 1) * l_b:]))
+            valid_a = class_a[k * l_a: (k + 1) * l_a]
+            valid_b = class_b[k * l_b: (k + 1) * l_b]
+            csp = CSP(train_a, train_b, n)
             yield (
                 self._csp_shuffled_format(train_a, train_b, csp),
                 self._csp_shuffled_format(valid_a, valid_b, csp)
@@ -99,8 +99,8 @@ class Extract:
         Returns:
             ndarray: (target, features).
         """
-        feat_a = np.concat((np.zeros((len(a), 1), csp.feature(a))))
-        feat_b = np.concat((np.zeros((len(b), 1), csp.feature(b))))
+        feat_a = np.concat((np.zeros((len(a), 1)), csp.feature(a)), axis=1)
+        feat_b = np.concat((np.ones((len(b), 1)), csp.feature(b)), axis=1)
         features = Extract._shuffle(np.concat((feat_a, feat_b)))
         return (Extract._onehot(features[:, 0]), features[:, 1:])
 

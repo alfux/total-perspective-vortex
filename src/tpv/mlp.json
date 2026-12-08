@@ -10,7 +10,7 @@
   ],
   "layers": [
     {
-      "dimension": [24, 65],
+      "dimension": [24, 5],
       "mono": false,
       "matrix": null,
       "activation": "sigmoid"

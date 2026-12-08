@@ -58,13 +58,14 @@ class Pipeline:
             n (int): number of features per class for training (default: 2).
             epochs (int): number of training passes per fold (default: 5).
         """
-        extractor = Extract(self._data[experiment_type])
+        extractor = Extract(self._data[experiment_type], ratio=0)
         scores = []
         for train, valid in extractor.cross_validation_iterator(1, 2, n):
             print(f"FOLD {len(scores)}")
             scores.append(self._rating(self._training(train, epochs), valid))
         for i, score in enumerate(scores):
             print(f"SCORE FOLD {i}: {score}")
+        print("CROSS VALIDATION MEAN SCORE", np.mean(scores))
 
     def _training(self: Self, training: tuple, epochs: int) -> MLP:
         """Produce a trained mlp.

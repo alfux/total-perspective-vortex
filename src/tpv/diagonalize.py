@@ -31,7 +31,7 @@ class Diagonalize:
         self._dim = len(self._m)
         self._tri_basis = self._lanczos()
         self._tri = self._tri_basis.T @ self._m @ self._tri_basis
-        self._dia_basis, self._dia = self._qr_algorithm(self._tri)
+        self._dia_basis, self._dia = self._sqr_algorithm(self._tri)
         self._dia_basis = self._tri_basis @ self._dia_basis
 
     @property
@@ -85,8 +85,18 @@ class Diagonalize:
         Raise an AssertionError if failed.
         """
         np.testing.assert_allclose(
-            self.tri_basis.T @ self._m @ self.tri_basis,
+            self._tri_basis.T @ self._tri_basis,
+            np.eye(len(self._tri_basis)),
+            atol=1e-8
+        )
+        np.testing.assert_allclose(
+            self._tri_basis.T @ self._m @ self._tri_basis,
             self._tri,
+            atol=1e-8
+        )
+        np.testing.assert_allclose(
+            self._dia_basis.T @ self._dia_basis,
+            np.eye(len(self._dia_basis)),
             atol=1e-8
         )
         np.testing.assert_allclose(
@@ -160,12 +170,14 @@ class Diagonalize:
         """Perform Lanczos algorithm.
 
         Returns:
-            ndarray: orthogonal diagonalisation matrix.
+            ndarray: orthogonal tridiagonalisation matrix.
         """
         basis = np.array([[]] * self._dim)
         q = self._rng_orthonormal(basis)
         while basis.shape[1] != self._dim:
             basis = np.concat([basis, self._krylov(q)], axis=1)
+            basis = self._gram_schmidt(basis)
+            basis = self._gram_schmidt(basis)
             if basis.shape[1] < self._dim:
                 q = self._rng_orthonormal(basis)
         return basis
@@ -208,6 +220,23 @@ class Diagonalize:
                 q = self._gram_schmidt_step(basis, q)
                 norm = np.linalg.norm(q)
         return q / norm
+
+    def _gram_schmidt(self: Self, basis: ndarray) -> ndarray:
+        """Gram-Schmidt's orthonormalisation algorithm.
+
+        Args:
+            basis (ndarray): A basis.
+        Returns:
+            ndarray: orthonormalized basis.
+        """
+        ortho_basis = basis[:, 0]
+        norm = np.linalg.norm(ortho_basis)
+        ortho_basis = (ortho_basis / norm)[:, None]
+        for q in basis.T[1:]:
+            ortho = self._gram_schmidt_step(ortho_basis, q[:, None])
+            norm = np.linalg.norm(ortho)
+            ortho_basis = np.concat((ortho_basis, ortho / norm), axis=1)
+        return ortho_basis
 
     def _gram_schmidt_step(self: Self, basis: ndarray, q: ndarray) -> ndarray:
         """Gram-Schmidt orthonormalization process on one vector.

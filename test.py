@@ -35,9 +35,10 @@ def main() -> int:
             logging.basicConfig(level=logging.DEBUG, format=fmt)
         else:
             logging.basicConfig(level=logging.INFO, format=fmt)
-        # pipeline = Pipeline(1)
-        # pipeline.cross_validation("LEFT_RIGHT_OPENED", n=32, epochs=10)
-        Extract(Load(1)["LEFT_RIGHT_OPENED"]).assert_extract()
+        pipeline = Pipeline(1)
+        pipeline.cross_validation("LEFT_RIGHT_OPENED", n=2, epochs=10)
+        # Extract(Load(1)["LEFT_RIGHT_OPENED"]).assert_extract()
+        print("TEST COMPLETE")
         return 0
     except Exception as err:
         debug = "av" in locals() and hasattr(av, "debug") and av.debug
