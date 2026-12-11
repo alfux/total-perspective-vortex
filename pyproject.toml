@@ -14,6 +14,7 @@ dependencies = [
     "alfux-mlp",
     "mne>=1.12.1",
     "pyqt6>=6.11.0",
+    "scikit-learn>=1.10.0",
 ]
 
 [project.scripts]

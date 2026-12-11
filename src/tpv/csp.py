@@ -11,6 +11,8 @@ from tpv.diagonalize import Diagonalize
 class CSP:
     """Common Spatial Pattern class for EEG signals."""
 
+    _EPSILON = 1e-12
+
     def __init__(
             self: Self, a: ndarray, b: ndarray, filter_range: int = 2
     ) -> None:
@@ -21,8 +23,10 @@ class CSP:
             b (ndarray): Second dataset (n_epochs, n_channels, n_times).
             pick (tuple): Number of (top, bottom) filters to keep.
         """
-        if len(a.shape) != 3 or len(b.shape) != 3 or a.shape[1] != b.shape[1]:
-            raise ValueError(f"invalid data shape a:{a.shape} and b:{b.shape}")
+
+# ADAPTER POUR AVOIR FIT
+    def fit(self: Self, epochs: ndarray, labels: ndarray) -> Self:
+        """"""
         self._a, self._b = a, b
         a = a - a.mean(axis=-1, keepdims=True)
         a = a @ a.transpose(0, 2, 1) / (a.shape[-1] - 1)
@@ -37,23 +41,22 @@ class CSP:
         indices = np.argsort(self._eigenvalues)[::-1]
         self._eigenvalues = self._eigenvalues[indices]
         self._projection = diag.dia_basis[:, indices].T @ whitening
-        self.set_filter_range(filter_range)
+        self._set_filter_range(filter_range)
 
-    def set_filter_range(self: Self, filter_range: int) -> None:
-        """Set spatial filters range.
+    def transform(self: Self, signal: ndarray) -> ndarray:
+        """Transform signals into features.
 
         Args:
-            n (int): Number of channels to pick from top and from bottom.
+            signal (ndarray): signal or array of signales.
+        Returns:
+            ndarry: transformed features.
         """
-        if filter_range <= 0:
-            raise ValueError(f"filter range can't be negative: {filter_range}")
-        if filter_range <= self._projection.shape[0] // 2:
-            self._filtered_projection = np.concat([
-                self._projection[:filter_range],
-                self._projection[-filter_range:]
-            ])
-        else:
-            self._filtered_projection = self._projection
+        filtered = self.filter(signal)
+        features = np.var(filtered, axis=-1, ddof=1)
+        return np.log(
+            np.maximum(features, self._EPSILON)
+            / np.maximum(features.sum(), self._EPSILON)
+        )
 
     def filter(self: Self, signal: ndarray) -> ndarray:
         """Filter signals with the projection matrix and the selection range.
@@ -64,18 +67,6 @@ class CSP:
             ndarray: filtered signal.
         """
         return self._filtered_projection @ signal
-
-    def feature(self: Self, signal: ndarray):
-        """Transform signals into features.
-
-        Args:
-            signal (ndarray): signal or array of signales.
-        Returns:
-            ndarry: extracted features.
-        """
-        filtered = self.filter(signal)
-        features = np.var(filtered, axis=-1, ddof=1)
-        return np.log(features / features.sum())
 
     def assert_csp(self: Self) -> bool:
         """Test validity of the CSP algorithm with given data.
@@ -93,3 +84,19 @@ class CSP:
             atol=1e-8
         )
         return True
+
+    def _set_filter_range(self: Self, filter_range: int) -> None:
+        """Set spatial filters range.
+
+        Args:
+            n (int): Number of channels to pick from top and from bottom.
+        """
+        if filter_range <= 0:
+            raise ValueError(f"filter range can't be negative: {filter_range}")
+        if filter_range <= self._projection.shape[0] // 2:
+            self._filtered_projection = np.concat([
+                self._projection[:filter_range],
+                self._projection[-filter_range:]
+            ])
+        else:
+            self._filtered_projection = self._projection

@@ -99,8 +99,8 @@ class Extract:
         Returns:
             ndarray: (target, features).
         """
-        feat_a = np.concat((np.zeros((len(a), 1)), csp.feature(a)), axis=1)
-        feat_b = np.concat((np.ones((len(b), 1)), csp.feature(b)), axis=1)
+        feat_a = np.concat((np.zeros((len(a), 1)), csp.transform(a)), axis=1)
+        feat_b = np.concat((np.ones((len(b), 1)), csp.transform(b)), axis=1)
         features = Extract._shuffle(np.concat((feat_a, feat_b)))
         return (Extract._onehot(features[:, 0]), features[:, 1:])
 
